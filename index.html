@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Майнкрафт: Собери яблоки!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #1a2a3a;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: #87CEEB;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #87CEEB;
+            cursor: pointer;
+            image-rendering: pixelated;
+        }
+
+        #uiOverlay {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            padding: 0 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        #uiOverlay > * {
+            pointer-events: auto;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(6px);
+            padding: 10px 24px;
+            border-radius: 60px;
+            color: #fff9e6;
+            font-weight: bold;
+            font-size: 1.1rem;
+            border: 1px solid rgba(255, 255, 200, 0.2);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .stats span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stats i {
+            font-style: normal;
+            background: rgba(255, 255, 200, 0.15);
+            padding: 2px 14px;
+            border-radius: 40px;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .level-badge {
+            background: rgba(255, 215, 0, 0.3);
+            border: 2px solid #FFD700;
+            border-radius: 40px;
+            padding: 4px 18px;
+            font-weight: bold;
+            color: #FFD700;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        button {
+            background: #f5d6a8;
+            border: none;
+            font-weight: bold;
+            font-size: 1.1rem;
+            padding: 10px 24px;
+            border-radius: 40px;
+            box-shadow: 0 6px 0 #a77b5a, 0 8px 20px rgba(0,0,0,0.3);
+            color: #2d3e3e;
+            transition: 0.06s linear;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            pointer-events: auto;
+            letter-spacing: 0.3px;
+        }
+
+        button:active {
+            transform: translateY(6px);
+            box-shadow: 0 1px 0 #a77b5a;
+        }
+
+        .controls-hint {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            color: #f0edd0;
+            padding: 8px 24px;
+            border-radius: 60px;
+            font-size: 0.95rem;
+            border: 1px solid rgba(255, 255, 200, 0.15);
+            pointer-events: none;
+            z-index: 10;
+            white-space: nowrap;
+            letter-spacing: 0.5px;
+        }
+
+        /* Виртуальный джойстик */
+        #joystickArea {
+            position: absolute;
+            bottom: 80px;
+            left: 40px;
+            width: 140px;
+            height: 140px;
+            z-index: 20;
+            display: none;
+        }
+
+        #joystickBase {
+            position: absolute;
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.25);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(4px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        #joystickThumb {
+            position: absolute;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.9), rgba(200,200,200,0.7));
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: none;
+        }
+
+        @media (max-width: 700px) {
+            #uiOverlay {
+                top: 12px;
+                padding: 0 12px;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .stats {
+                font-size: 0.75rem;
+                padding: 6px 12px;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+            .actions {
+                justify-content: center;
+            }
+            button {
+                font-size: 0.8rem;
+                padding: 6px 14px;
+            }
+            .controls-hint {
+                font-size: 0.6rem;
+                bottom: 10px;
+                padding: 4px 12px;
+                white-space: normal;
+                max-width: 90%;
+                text-align: center;
+            }
+            #joystickArea {
+                display: block;
+                bottom: 60px;
+                left: 20px;
+            }
+            #joystickBase {
+                width: 120px;
+                height: 120px;
+            }
+            #joystickThumb {
+                width: 48px;
+                height: 48px;
+            }
+        }
+
+        @media (min-width: 701px) {
+            #joystickArea.show-on-desktop {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+<div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="uiOverlay">
+        <div class="stats">
+            <span>🏆 Уровень <i id="levelDisplay" class="level-badge">1</i></span>
+            <span>🍎 Яблоки <i id="appleDisplay">0</i>/<i id="targetDisplay">5</i></span>
+            <span>❤️ Здоровье <i id="healthDisplay">100</i></span>
+            <span>✨ Свет <i id="lightDisplay">0</i></span>
+            <span>🍅 Вред <i id="tomatoDisplay">0</i></span>
+            <span>🌯 Шаурма <i id="shaurmaDisplay">0</i></span>
+        </div>
+        <div class="actions">
+            <button id="restartBtn">⟳ Заново</button>
+        </div>
+    </div>
+
+    <div id="joystickArea">
+        <div id="joystickBase">
+            <div id="joystickThumb"></div>
+        </div>
+    </div>
+
+    <div class="controls-hint">
+        🎮 WASD / Джойстик · 🍎 Яблоки лечат · 🍅 Помидоры вредят · 🌯 Шаурма-кот даёт бонус!
+    </div>
+</div>
+
+<script>
+    (function(){
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('gameContainer');
+
+        const levelDisplay = document.getElementById('levelDisplay');
+        const appleDisplay = document.getElementById('appleDisplay');
+        const targetDisplay = document.getElementById('targetDisplay');
+        const healthDisplay = document.getElementById('healthDisplay');
+        const lightDisplay = document.getElementById('lightDisplay');
+        const tomatoDisplay = document.getElementById('tomatoDisplay');
+        const shaurmaDisplay = document.getElementById('shaurmaDisplay');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // Джойстик
+        const joystickArea = document.getElementById('joystickArea');
+        const joystickBase = document.getElementById('joystickBase');
+        const joystickThumb = document.getElementById('joystickThumb');
+
+        let W, H, GROUND_Y, SCALE;
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            W = canvas.width;
+            H = canvas.height;
+            GROUND_Y = H * 0.82;
+            SCALE = Math.min(W, H) / 600;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            updatePositions();
+        });
+
+        const APPLE_SIZE_BASE = 35;
+        const TOMATO_SIZE_BASE = 32;
+        const SHAURMA_SIZE_BASE = 38;
+        const PLAYER_SIZE_BASE = 40;
+        const SPEED_BASE = 5.5;
+
+        function getSizes() {
+            const s = SCALE;
+            return {
+                appleSize: Math.max(20, APPLE_SIZE_BASE * s),
+                tomatoSize: Math.max(18, TOMATO_SIZE_BASE * s),
+                shaurmaSize: Math.max(22, SHAURMA_SIZE_BASE * s),
+                playerSize: Math.max(25, PLAYER_SIZE_BASE * s),
+                speed: Math.max(2.5, SPEED_BASE * s),
+            };
+        }
+
+        let player = { x: 0, y: 0 };
+        let health = 100;
+        let appleCount = 0;
+        let tomatoCount = 0;
+        let shaurmaCount = 0;
+        let lightLevel = 0;
+        let currentLevel = 1;
+        let applesNeeded = 5;
+        let levelComplete = false;
+        let gameActive = true;
+        let time = 0;
+        let frameId = null;
+
+        let apples = [];
+        let tomatoes = [];
+        let shaurmaCats = [];
+        let llamaHorse = { x: 0, y: 0, w: 0, h: 0, active: true, direction: 1, moveTimer: 0, speed: 0.5, state: 'idle', actionTimer: 0, bonusTimer: 0 };
+        let dogLamp = { x: 0, y: 0, w: 0, h: 0, active: true, glow: 0, state: 'idle', actionTimer: 0, follow: false, targetX: 0, targetY: 0 };
+        let skyCows = [];
+        let giantCow = { x: 0, y: 0, w: 0, h: 0, active: true, moveTimer: 0 };
+
+        function random(min, max) { return Math.random() * (max - min) + min; }
+        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+        function updatePositions() {
+            const sizes = getSizes();
+            player.x = clamp(player.x, sizes.playerSize + 10, W - sizes.playerSize - 10);
+            player.y = clamp(player.y, 80 * SCALE, GROUND_Y - sizes.playerSize);
+            llamaHorse.x = clamp(llamaHorse.x, 20, W - 20);
+            llamaHorse.y = GROUND_Y - 50 * SCALE;
+            llamaHorse.w = 60 * SCALE;
+            llamaHorse.h = 55 * SCALE;
+            dogLamp.x = clamp(dogLamp.x, 30, W - 30);
+            dogLamp.y = GROUND_Y - 35 * SCALE;
+            dogLamp.w = 40 * SCALE;
+            dogLamp.h = 45 * SCALE;
+            giantCow.x = W * 0.5;
+            giantCow.y = GROUND_Y - 80 * SCALE;
+            giantCow.w = 180 * SCALE;
+            giantCow.h = 120 * SCALE;
+        }
+
+        function getLevelConfig(level) {
+            const base = 5;
+            const extra = Math.floor((level - 1) * 1.5);
+            return {
+                applesNeeded: base + extra,
+                appleSpawnCount: Math.min(4 + Math.floor(level / 2), 10),
+                tomatoSpawnCount: Math.min(2 + Math.floor(level / 3), 6),
+                shaurmaSpawnCount: Math.min(1 + Math.floor(level / 4), 4),
+                cowCount: Math.min(4 + Math.floor(level / 3), 10),
+                speed: Math.min(SPEED_BASE + level * 0.1, 8)
+            };
+        }
+
+        function resetGame() {
+            if (frameId) {
+                cancelAnimationFrame(frameId);
+                frameId = null;
+            }
+
+            const sizes = getSizes();
+            const config = getLevelConfig(1);
+
+            player.x = W / 2;
+            player.y = GROUND_Y - sizes.playerSize;
+            health = 100;
+            appleCount = 0;
+            tomatoCount = 0;
+            shaurmaCount = 0;
+            lightLevel = 0;
+            currentLevel = 1;
+            applesNeeded = config.applesNeeded;
+            levelComplete = false;
+            gameActive = true;
+            time = 0;
+
+            apples = [];
+            tomatoes = [];
+            shaurmaCats = [];
+
+            llamaHorse = {
+                x: 80 * SCALE,
+                y: GROUND_Y - 50 * SCALE,
+                w: 60 * SCALE,
+                h: 55 * SCALE,
+                active: true,
+                direction: 1,
+                moveTimer: 0,
+                speed: 0.5 + Math.random() * 0.5,
+                state: 'idle',
+                actionTimer: 0,
+                bonusTimer: 0
+            };
+            
+            dogLamp = {
+                x: W - 150 * SCALE,
+                y: GROUND_Y - 35 * SCALE,
+                w: 40 * SCALE,
+                h: 45 * SCALE,
+                active: true,
+                glow: 0,
+                state: 'idle',
+                actionTimer: 0,
+                follow: false,
+                targetX: W - 150 * SCALE,
+                targetY: GROUND_Y - 35 * SCALE
+            };
+
+            giantCow = {
+                x: W * 0.5,
+                y: GROUND_Y - 80 * SCALE,
+                w: 180 * SCALE,
+                h: 120 * SCALE,
+                active: true,
+                moveTimer: random(0, 100)
+            };
+
+            skyCows = [];
+            for (let i = 0; i < config.cowCount; i++) {
+                skyCows.push({
+                    x: random(30, W - 30),
+                    y: random(30, H * 0.5),
+                    w: 45 * SCALE,
+                    h: 32 * SCALE,
+                    direction: Math.random() > 0.5 ? 1 : -1,
+                    moveTimer: Math.random() * 100,
+                    state: ['idle', 'eat', 'moo', 'fly'][Math.floor(Math.random() * 4)],
+                    actionTimer: Math.random() * 4,
+                    eyeBlink: Math.random() * 100,
+                    speed: 0.3 + Math.random() * 0.4,
+                    floatOffset: Math.random() * 100,
+                    size: 0.7 + Math.random() * 0.6
+                });
+            }
+
+            for (let i = 0; i < config.appleSpawnCount; i++) {
+                apples.push({
+                    x: random(50, W - 50),
+                    y: random(150 * SCALE, GROUND_Y - 40 * SCALE),
+                    size: sizes.appleSize,
+                    active: true,
+                    eyeAngle: Math.random() * Math.PI * 2,
+                    bounce: Math.random() * Math.PI * 2
+                });
+            }
+
+            for (let i = 0; i < config.tomatoSpawnCount; i++) {
+                tomatoes.push({
+                    x: random(50, W - 50),
+                    y: random(150 * SCALE, GROUND_Y - 40 * SCALE),
+                    size: sizes.tomatoSize,
+                    active: true,
+                    eyeAngle: Math.random() * Math.PI * 2,
+                    bounce: Math.random() * Math.PI * 2
+                });
+            }
+
+            for (let i = 0; i < config.shaurmaSpawnCount; i++) {
+                shaurmaCats.push({
+                    x: random(50, W - 50),
+                    y: random(150 * SCALE, GROUND_Y - 40 * SCALE),
+                    size: sizes.shaurmaSize,
+                    active: true,
+                    eyeAngle: Math.random() * Math.PI * 2,
+                    bounce: Math.random() * Math.PI * 2,
+                    moveTimer: Math.random() * 100,
+                    direction: Math.random() > 0.5 ? 1 : -1
+                });
+            }
+
+            updateUI();
+            gameLoop();
+        }
+
+        function startNextLevel() {
+            const sizes = getSizes();
+            currentLevel++;
+            const config = getLevelConfig(currentLevel);
+            applesNeeded = config.applesNeeded;
+            appleCount = 0;
+            tomatoCount = 0;
+            shaurmaCount = 0;
+            levelComplete = false;
+            gameActive = true;
+
+            apples = [];
+            tomatoes = [];
+            shaurmaCats = [];
+
+            for (let i = 0; i < config.appleSpawnCount; i++) {
+                apples.push({
+                    x: random(50, W - 50),
+                    y: random(150 * SCALE, GROUND_Y - 40 * SCALE),
+                    size: sizes.appleSize,
+                    active: true,
+                    eyeAngle: Math.random() * Math.PI * 2,
+                    bounce: Math.random() * Math.PI * 2
+                });
+            }
+
+            for (let i = 0; i < config.tomatoSpawnCount; i++) {
+                tomatoes.push({
+                    x: random(50, W - 50),
+                    y: random(150 * SCALE, GROUND_Y - 40 * SCALE),
+                    size: sizes.tomatoSize,
+                    active: true,
+                    eyeAngle: Math.random() * Math.PI * 2,
+                    bounce: Math.random() * Math.PI * 2
+                });
+            }
+
+            for (let i = 0; i < config.shaurmaSpawnCount; i++) {
+                shaurmaCats.push({
+                    x: random(50, W - 50),
+                    y: random(150 * SCALE, GROUND_Y - 40 * SCALE),
+                    size: sizes.shaurmaSize,
+                    active: true,
+                    eyeAngle: Math.random() * Math.PI * 2,
+                    bounce: Math.random() * Math.PI * 2,
+                    moveTimer: Math.random() * 100,
+                    direction: Math.random() > 0.5 ? 1 : -1
+                });
+            }
+
+            while (skyCows.length < config.cowCount) {
+                skyCows.push({
+                    x: random(30, W - 30),
+                    y: random(30, H * 0.5),
+                    w: 45 * SCALE,
+                    h: 32 * SCALE,
+                    direction: Math.random() > 0.5 ? 1 : -1,
+                    moveTimer: Math.random() * 100,
+                    state: ['idle', 'eat', 'moo', 'fly'][Math.floor(Math.random() * 4)],
+                    actionTimer: Math.random() * 4,
+                    eyeBlink: Math.random() * 100,
+                    speed: 0.3 + Math.random() * 0.4,
+                    floatOffset: Math.random() * 100,
+                    size: 0.7 + Math.random() * 0.6
+                });
+            }
+
+            health = Math.min(100, health + 20);
+
+            updateUI();
+        }
+
+        function updateUI() {
+            levelDisplay.textContent = currentLevel;
+            appleDisplay.textContent = appleCount;
+            targetDisplay.textContent = applesNeeded;
+            healthDisplay.textContent = Math.floor(health);
+            lightDisplay.textContent = Math.floor(lightLevel);
+            tomatoDisplay.textContent = tomatoCount;
+            shaurmaDisplay.textContent = shaurmaCount;
+        }
+
+        function spawnApple() {
+            if (!gameActive || levelComplete) return;
+            const sizes = getSizes();
+            apples.push({
+                x: random(30, W - 30),
+                y: random(140 * SCALE, GROUND_Y - 30 * SCALE),
+                size: sizes.appleSize,
+                active: true,
+                eyeAngle: Math.random() * Math.PI * 2,
+                bounce: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnTomato() {
+            if (!gameActive || levelComplete) return;
+            const sizes = getSizes();
+            tomatoes.push({
+                x: random(30, W - 30),
+                y: random(140 * SCALE, GROUND_Y - 30 * SCALE),
+                size: sizes.tomatoSize,
+                active: true,
+                eyeAngle: Math.random() * Math.PI * 2,
+                bounce: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnShaurmaCat() {
+            if (!gameActive || levelComplete) return;
+            const sizes = getSizes();
+            shaurmaCats.push({
+                x: random(30, W - 30),
+                y: random(140 * SCALE, GROUND_Y - 30 * SCALE),
+                size: sizes.shaurmaSize,
+                active: true,
+                eyeAngle: Math.random() * Math.PI * 2,
+                bounce: Math.random() * Math.PI * 2,
+                moveTimer: Math.random() * 100,
+                direction: Math.random() > 0.5 ? 1 : -1
+            });
+        }
+
+        function rectCircleCollide(rx, ry, rw, rh, cx, cy, cr) {
+            const nearX = Math.max(rx, Math.min(cx, rx + rw));
+            const nearY = Math.max(ry, Math.min(cy, ry + rh));
+            const dx = cx - nearX;
+            const dy = cy - nearY;
+            return (dx*dx + dy*dy) < (cr * cr);
+        }
+
+        function circleCircleCollide(x1, y1, r1, x2, y2, r2) {
+            const dx = x1 - x2, dy = y1 - y2;
+            return (dx*dx + dy*dy) < (r1 + r2) * (r1 + r2);
+        }
+
+        const keys = { w: false, a: false, s: false, d: false };
+
+        // Джойстик состояние
+        let joystickActive = false;
+        let joystickDirX = 0;
+        let joystickDirY = 0;
+        let joystickTouchId = null;
+
+        function handleKeyDown(e) {
+            const key = e.key.toLowerCase();
+            if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
+                e.preventDefault();
+                keys[key] = true;
+            }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); keys.a = true; }
+            if (e.key === 'ArrowRight') { e.preventDefault(); keys.d = true; }
+            if (e.key === 'ArrowUp') { e.preventDefault(); keys.w = true; }
+            if (e.key === 'ArrowDown') { e.preventDefault(); keys.s = true; }
+        }
+
+        function handleKeyUp(e) {
+            const key = e.key.toLowerCase();
+            if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
+                e.preventDefault();
+                keys[key] = false;
+            }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); keys.a = false; }
+            if (e.key === 'ArrowRight') { e.preventDefault(); keys.d = false; }
+            if (e.key === 'ArrowUp') { e.preventDefault(); keys.w = false; }
+            if (e.key === 'ArrowDown') { e.preventDefault(); keys.s = false; }
+        }
+
+        // ---- Джойстик: обработка касаний ----
+        function getJoystickCenter() {
+            const rect = joystickBase.getBoundingClientRect();
+            return {
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2,
+                radius: rect.width / 2
+            };
+        }
+
+        function handleJoystickStart(e) {
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+            joystickTouchId = touch.identifier;
+            joystickActive = true;
+            updateJoystickPosition(touch);
+        }
+
+        function handleJoystickMove(e) {
+            e.preventDefault();
+            if (!joystickActive) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (touch.identifier === joystickTouchId) {
+                    updateJoystickPosition(touch);
+                    break;
+                }
+            }
+        }
+
+        function handleJoystickEnd(e) {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (touch.identifier === joystickTouchId) {
+                    joystickActive = false;
+                    joystickTouchId = null;
+                    joystickDirX = 0;
+                    joystickDirY = 0;
+                    // Возвращаем ползунок в центр
+                    joystickThumb.style.transform = 'translate(-50%, -50%)';
+                    joystickThumb.style.left = '50%';
+                    joystickThumb.style.top = '50%';
+                    break;
+                }
+            }
+        }
+
+        function updateJoystickPosition(touch) {
+            const center = getJoystickCenter();
+            const dx = touch.clientX - center.x;
+            const dy = touch.clientY - center.y;
+            const dist = Math.hypot(dx, dy);
+            const maxDist = center.radius * 0.7;
+
+            let clampedX = dx;
+            let clampedY = dy;
+
+            if (dist > maxDist) {
+                clampedX = (dx / dist) * maxDist;
+                clampedY = (dy / dist) * maxDist;
+            }
+
+            // Обновляем позицию ползунка
+            const thumbSize = joystickThumb.offsetWidth / 2;
+            joystickThumb.style.left = `calc(50% + ${clampedX}px)`;
+            joystickThumb.style.top = `calc(50% + ${clampedY}px)`;
+
+            // Нормализуем направление (-1 до 1)
+            joystickDirX = clampedX / maxDist;
+            joystickDirY = clampedY / maxDist;
+        }
+
+        // Привязка событий джойстика
+        joystickArea.addEventListener('touchstart', handleJoystickStart, { passive: false });
+        joystickArea.addEventListener('touchmove', handleJoystickMove, { passive: false });
+        joystickArea.addEventListener('touchend', handleJoystickEnd, { passive: false });
+        joystickArea.addEventListener('touchcancel', handleJoystickEnd, { passive: false });
+
+        // Также поддержка мыши для тестирования на десктопе
+        let mouseJoystickActive = false;
+
+        joystickArea.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            mouseJoystickActive = true;
+            joystickActive = true;
+            updateJoystickPositionMouse(e);
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!mouseJoystickActive) return;
+            updateJoystickPositionMouse(e);
+        });
+
+        document.addEventListener('mouseup', (e) => {
+            if (!mouseJoystickActive) return;
+            mouseJoystickActive = false;
+            joystickActive = false;
+            joystickDirX = 0;
+            joystickDirY = 0;
+            joystickThumb.style.transform = 'translate(-50%, -50%)';
+            joystickThumb.style.left = '50%';
+            joystickThumb.style.top = '50%';
+        });
+
+        function updateJoystickPositionMouse(e) {
+            const center = getJoystickCenter();
+            const dx = e.clientX - center.x;
+            const dy = e.clientY - center.y;
+            const dist = Math.hypot(dx, dy);
+            const maxDist = center.radius * 0.7;
+
+            let clampedX = dx;
+            let clampedY = dy;
+
+            if (dist > maxDist) {
+                clampedX = (dx / dist) * maxDist;
+                clampedY = (dy / dist) * maxDist;
+            }
+
+            joystickThumb.style.left = `calc(50% + ${clampedX}px)`;
+            joystickThumb.style.top = `calc(50% + ${clampedY}px)`;
+
+            joystickDirX = clampedX / maxDist;
+            joystickDirY = clampedY / maxDist;
+        }
+
+        function movePlayer() {
+            if (!gameActive || levelComplete) return;
+            const speed = getSizes().speed;
+            const r = getSizes().playerSize;
+            let dx = 0, dy = 0;
+
+            // Клавиатура
+            if (keys.a) dx -= 1;
+            if (keys.d) dx += 1;
+            if (keys.w) dy -= 1;
+            if (keys.s) dy += 1;
+
+            // Джойстик (добавляем к клавиатуре)
+            if (joystickActive) {
+                dx += joystickDirX;
+                dy += joystickDirY;
+            }
+
+            // Нормализация
+            const len = Math.hypot(dx, dy);
+            if (len > 0) {
+                const factor = Math.min(len, 1); // ограничение до 1
+                dx = (dx / len) * speed * factor;
+                dy = (dy / len) * speed * factor;
+                player.x = clamp(player.x + dx, r + 6, W - r - 6);
+                player.y = clamp(player.y + dy, 80 * SCALE, GROUND_Y - r);
+            }
+        }
+
+        function update() {
+            if (!gameActive) return;
+            time++;
+
+            const sizes = getSizes();
+            const pSize = sizes.playerSize;
+
+            // ---- ЛАМА ----
+            if (llamaHorse.active) {
+                llamaHorse.moveTimer += 0.02;
+                llamaHorse.actionTimer += 0.01;
+                llamaHorse.bonusTimer += 0.01;
+                llamaHorse.x += Math.sin(llamaHorse.moveTimer * 0.7) * 0.6;
+                
+                if (llamaHorse.actionTimer > 3) {
+                    const states = ['idle', 'walk', 'eat', 'walk', 'idle', 'dance'];
+                    llamaHorse.state = states[Math.floor(Math.random() * states.length)];
+                    llamaHorse.actionTimer = 0;
+                }
+                
+                if (llamaHorse.state === 'eat' && Math.random() < 0.03 && apples.length < 12 && !levelComplete) {
+                    spawnApple();
+                }
+                
+                if (llamaHorse.state === 'dance' && Math.random() < 0.05) {
+                    // Танцевальные частицы
+                }
+                
+                if (llamaHorse.bonusTimer > 5) {
+                    llamaHorse.bonusTimer = 0;
+                    const lx = llamaHorse.x - llamaHorse.w/2;
+                    const ly = llamaHorse.y - llamaHorse.h/2;
+                    if (rectCircleCollide(lx, ly, llamaHorse.w, llamaHorse.h, player.x, player.y, pSize * 1.5)) {
+                        health = Math.min(100, health + 5);
+                        if (dogLamp.active) {
+                            dogLamp.glow = 1.0;
+                            setTimeout(() => { if (dogLamp.active) dogLamp.glow = 0.5 + Math.sin(time * 0.05) * 0.3; }, 300);
+                        }
+                    }
+                }
+            }
+
+            // ---- СОБАКА ----
+            if (dogLamp.active) {
+                dogLamp.actionTimer += 0.01;
+                dogLamp.glow = 0.5 + Math.sin(time * 0.05) * 0.3;
+                
+                if (Math.random() < 0.001) {
+                    dogLamp.state = 'bark';
+                    const oldGlow = dogLamp.glow;
+                    dogLamp.glow = 1.5;
+                    setTimeout(() => { if (dogLamp.active) dogLamp.glow = oldGlow; }, 300);
+                }
+                
+                if (Math.random() < 0.002 && gameActive && !levelComplete) {
+                    dogLamp.follow = !dogLamp.follow;
+                }
+                
+                if (dogLamp.follow) {
+                    const dx = player.x - dogLamp.x;
+                    const dy = player.y - dogLamp.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 50) {
+                        dogLamp.x += dx / dist * 0.8;
+                        dogLamp.y += dy / dist * 0.8;
+                    } else {
+                        dogLamp.follow = false;
+                    }
+                } else {
+                    if (Math.random() < 0.005) {
+                        dogLamp.targetX = random(50, W - 50);
+                        dogLamp.targetY = random(GROUND_Y - 80 * SCALE, GROUND_Y - 20 * SCALE);
+                    }
+                    const dx = dogLamp.targetX - dogLamp.x;
+                    const dy = dogLamp.targetY - dogLamp.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 5) {
+                        dogLamp.x += dx / dist * 0.3;
+                        dogLamp.y += dy / dist * 0.3;
+                    }
+                }
+                dogLamp.x = clamp(dogLamp.x, 30, W - 30);
+                dogLamp.y = clamp(dogLamp.y, GROUND_Y - 70 * SCALE, GROUND_Y - 10 * SCALE);
+                
+                const dlx = dogLamp.x - dogLamp.w/2;
+                const dly = dogLamp.y - dogLamp.h/2;
+                if (rectCircleCollide(dlx, dly, dogLamp.w, dogLamp.h, player.x, player.y, pSize)) {
+                    lightLevel = Math.min(100, lightLevel + 0.5);
+                    if (health < 100) health = Math.min(100, health + 0.3);
+                } else {
+                    lightLevel = Math.max(0, lightLevel - 0.05);
+                }
+            }
+
+            // ---- ГИГАНТСКАЯ КОРОВА ----
+            if (giantCow.active) {
+                giantCow.moveTimer += 0.01;
+                giantCow.x = W * 0.5 + Math.sin(giantCow.moveTimer * 0.1) * 100 * SCALE;
+                giantCow.x = clamp(giantCow.x, giantCow.w/2, W - giantCow.w/2);
+            }
+
+            // ---- НЕБЕСНЫЕ КОРОВЫ ----
+            for (let cow of skyCows) {
+                cow.moveTimer += 0.02;
+                cow.actionTimer += 0.01;
+                cow.eyeBlink += 0.01;
+                cow.floatOffset += 0.01;
+                
+                cow.x += Math.sin(cow.moveTimer * cow.speed) * 0.5 * cow.size;
+                cow.y += Math.cos(cow.moveTimer * cow.speed * 0.7 + cow.floatOffset) * 0.3;
+                
+                cow.x = clamp(cow.x, 20, W - 20);
+                cow.y = clamp(cow.y, 20, H * 0.55);
+                
+                if (cow.actionTimer > 4) {
+                    const states = ['idle', 'eat', 'moo', 'fly', 'idle', 'eat'];
+                    cow.state = states[Math.floor(Math.random() * states.length)];
+                    cow.actionTimer = 0;
+                }
+                
+                if (Math.random() < 0.005) {
+                    cow.direction *= -1;
+                }
+            }
+
+            // ---- ШАУРМА-КОТЫ (двигаются сами) ----
+            for (let sc of shaurmaCats) {
+                if (!sc.active) continue;
+                sc.moveTimer += 0.02;
+                sc.bounce += 0.03;
+                sc.x += Math.sin(sc.moveTimer * 0.5) * 0.5;
+                sc.x = clamp(sc.x, 30, W - 30);
+                if (Math.random() < 0.005) {
+                    sc.direction *= -1;
+                }
+                const dx = player.x - sc.x;
+                const dy = player.y - sc.y;
+                if (Math.hypot(dx, dy) < 400) {
+                    sc.eyeAngle = Math.atan2(dy, dx);
+                } else {
+                    sc.eyeAngle += 0.01;
+                }
+            }
+
+            // ---- СБОР ЯБЛОК ----
+            if (!levelComplete) {
+                for (let i = apples.length - 1; i >= 0; i--) {
+                    const ap = apples[i];
+                    if (!ap.active) continue;
+                    ap.bounce += 0.03;
+                    const bounceY = Math.sin(ap.bounce) * 3;
+                    
+                    if (circleCircleCollide(player.x, player.y, pSize, ap.x, ap.y + bounceY, ap.size * 0.5)) {
+                        ap.active = false;
+                        appleCount++;
+                        health = Math.min(100, health + 20);
+                        apples.splice(i, 1);
+                        
+                        if (appleCount >= applesNeeded) {
+                            levelComplete = true;
+                            gameActive = false;
+                            if (dogLamp.active) dogLamp.glow = 2.0;
+                            setTimeout(() => {
+                                if (levelComplete) {
+                                    startNextLevel();
+                                    if (dogLamp.active) dogLamp.glow = 0.5;
+                                }
+                            }, 2000);
+                        } else {
+                            spawnApple();
+                            if (dogLamp.active) {
+                                dogLamp.glow = 1.2;
+                                setTimeout(() => { if (dogLamp.active) dogLamp.glow = 0.5 + Math.sin(time * 0.05) * 0.3; }, 200);
+                            }
+                        }
+                    }
+                }
+
+                // ---- СБОР ПОМИДОРОВ ----
+                for (let i = tomatoes.length - 1; i >= 0; i--) {
+                    const tm = tomatoes[i];
+                    if (!tm.active) continue;
+                    tm.bounce += 0.03;
+                    const bounceY = Math.sin(tm.bounce) * 3;
+                    
+                    if (circleCircleCollide(player.x, player.y, pSize, tm.x, tm.y + bounceY, tm.size * 0.5)) {
+                        tm.active = false;
+                        tomatoCount++;
+                        health = Math.max(0, health - 25);
+                        tomatoes.splice(i, 1);
+                        
+                        if (dogLamp.active) {
+                            dogLamp.glow = 0.2;
+                            setTimeout(() => { if (dogLamp.active) dogLamp.glow = 0.5 + Math.sin(time * 0.05) * 0.3; }, 300);
+                        }
+                        
+                        spawnTomato();
+                        
+                        if (health <= 0) {
+                            health = 0;
+                            gameActive = false;
+                            levelComplete = false;
+                            updateUI();
+                            return;
+                        }
+                    }
+                }
+
+                // ---- СБОР ШАУРМА-КОТОВ (ДАЁТ БОНУС) ----
+                for (let i = shaurmaCats.length - 1; i >= 0; i--) {
+                    const sc = shaurmaCats[i];
+                    if (!sc.active) continue;
+                    sc.bounce += 0.03;
+                    const bounceY = Math.sin(sc.bounce) * 3;
+                    
+                    if (circleCircleCollide(player.x, player.y, pSize, sc.x, sc.y + bounceY, sc.size * 0.5)) {
+                        sc.active = false;
+                        shaurmaCount++;
+                        health = Math.min(100, health + 30);
+                        appleCount = Math.min(applesNeeded, appleCount + 1);
+                        shaurmaCats.splice(i, 1);
+                        
+                        if (dogLamp.active) {
+                            dogLamp.glow = 2.0;
+                            setTimeout(() => { if (dogLamp.active) dogLamp.glow = 0.5 + Math.sin(time * 0.05) * 0.3; }, 500);
+                        }
+                        
+                        spawnShaurmaCat();
+                        
+                        if (appleCount >= applesNeeded) {
+                            levelComplete = true;
+                            gameActive = false;
+                            if (dogLamp.active) dogLamp.glow = 2.0;
+                            setTimeout(() => {
+                                if (levelComplete) {
+                                    startNextLevel();
+                                    if (dogLamp.active) dogLamp.glow = 0.5;
+                                }
+                            }, 2000);
+                        }
+                        
+                        updateUI();
+                    }
+                }
+
+                // Поддержание количества
+                if (!levelComplete) {
+                    const config = getLevelConfig(currentLevel);
+                    const activeApples = apples.filter(ap => ap.active).length;
+                    if (activeApples < config.appleSpawnCount && Math.random() < 0.01) spawnApple();
+                    if (apples.length > 15) apples = apples.filter(ap => ap.active);
+                    
+                    const activeTomatoes = tomatoes.filter(tm => tm.active).length;
+                    if (activeTomatoes < config.tomatoSpawnCount && Math.random() < 0.008) spawnTomato();
+                    if (tomatoes.length > 10) tomatoes = tomatoes.filter(tm => tm.active);
+                    
+                    const activeShaurma = shaurmaCats.filter(sc => sc.active).length;
+                    if (activeShaurma < config.shaurmaSpawnCount && Math.random() < 0.005) spawnShaurmaCat();
+                    if (shaurmaCats.length > 8) shaurmaCats = shaurmaCats.filter(sc => sc.active);
+
+                    for (let ap of apples) {
+                        if (ap.active) {
+                            ap.eyeAngle += 0.02;
+                            const dx = player.x - ap.x;
+                            const dy = player.y - ap.y;
+                            if (Math.hypot(dx, dy) < 300) ap.eyeAngle = Math.atan2(dy, dx);
+                        }
+                    }
+                    for (let tm of tomatoes) {
+                        if (tm.active) {
+                            tm.eyeAngle += 0.02;
+                            const dx = player.x - tm.x;
+                            const dy = player.y - tm.y;
+                            if (Math.hypot(dx, dy) < 300) tm.eyeAngle = Math.atan2(dy, dx) + Math.PI;
+                        }
+                    }
+                }
+            }
+
+            updateUI();
+        }
+
+        // ---- РИСОВАНИЕ ----
+
+        function drawMinecraftApple(x, y, size, eyeAngle, bounce) {
+            const half = size * 0.5;
+            const bobY = Math.sin(bounce) * 3;
+            y += bobY;
+            
+            ctx.save();
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = 'rgba(0,0,0,0.2)';
+            
+            const grad = ctx.createRadialGradient(x - half*0.3, y - half*0.3, 0, x, y, half);
+            grad.addColorStop(0, '#ff6b6b');
+            grad.addColorStop(0.6, '#e03030');
+            grad.addColorStop(1, '#8b1a1a');
+            ctx.fillStyle = grad;
+            
+            const px = x - half;
+            const py = y - half;
+            const s = size;
+            
+            ctx.fillRect(px, py, s, s);
+            
+            ctx.fillStyle = '#ff4444';
+            ctx.fillRect(px + s*0.15, py + s*0.1, s*0.3, s*0.25);
+            ctx.fillRect(px + s*0.55, py + s*0.15, s*0.25, s*0.3);
+            ctx.fillRect(px + s*0.25, py + s*0.55, s*0.35, s*0.25);
+            
+            ctx.fillStyle = '#cc2222';
+            ctx.fillRect(px + s*0.05, py + s*0.35, s*0.15, s*0.35);
+            ctx.fillRect(px + s*0.75, py + s*0.35, s*0.15, s*0.3);
+            
+            ctx.shadowBlur = 4;
+            ctx.fillStyle = '#5d3a1a';
+            ctx.fillRect(x - s*0.05, y - s*0.75, s*0.1, s*0.3);
+            ctx.fillRect(x - s*0.12, y - s*0.8, s*0.24, s*0.1);
+            
+            ctx.fillStyle = '#3a8a2a';
+            ctx.fillRect(x + s*0.05, y - s*0.75, s*0.2, s*0.12);
+            ctx.fillRect(x + s*0.12, y - s*0.82, s*0.12, s*0.1);
+            
+            ctx.shadowBlur = 0;
+            
+            const eyeSize = s * 0.22;
+            const eyeOffset = s * 0.25;
+            const lookX = Math.cos(eyeAngle) * 3;
+            const lookY = Math.sin(eyeAngle) * 3;
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - eyeOffset - eyeSize/2 + lookX, y - eyeSize/2 + lookY, eyeSize, eyeSize);
+            ctx.fillRect(x + eyeOffset - eyeSize/2 + lookX, y - eyeSize/2 + lookY, eyeSize, eyeSize);
+            
+            ctx.fillStyle = '#1a1a2e';
+            const pupilSize = eyeSize * 0.7;
+            ctx.fillRect(x - eyeOffset - pupilSize/2 + lookX*1.5 + 2, 
+                        y - pupilSize/2 + lookY*1.5 + 2, 
+                        pupilSize, pupilSize);
+            ctx.fillRect(x + eyeOffset - pupilSize/2 + lookX*1.5 + 2, 
+                        y - pupilSize/2 + lookY*1.5 + 2, 
+                        pupilSize, pupilSize);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.fillRect(x - eyeOffset - eyeSize*0.2 + lookX, 
+                        y - eyeSize*0.2 + lookY, 
+                        eyeSize*0.25, eyeSize*0.25);
+            ctx.fillRect(x + eyeOffset - eyeSize*0.2 + lookX, 
+                        y - eyeSize*0.2 + lookY, 
+                        eyeSize*0.25, eyeSize*0.25);
+            
+            ctx.fillStyle = '#3a1a1a';
+            ctx.fillRect(x - s*0.15, y + s*0.2, s*0.3, s*0.06);
+            ctx.fillRect(x - s*0.1, y + s*0.28, s*0.2, s*0.04);
+            
+            ctx.restore();
+        }
+
+        function drawMinecraftTomato(x, y, size, eyeAngle, bounce) {
+            const half = size * 0.5;
+            const bobY = Math.sin(bounce) * 3;
+            y += bobY;
+            
+            ctx.save();
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = 'rgba(0,0,0,0.2)';
+            
+            const grad = ctx.createRadialGradient(x - half*0.3, y - half*0.3, 0, x, y, half);
+            grad.addColorStop(0, '#ff3333');
+            grad.addColorStop(0.6, '#cc1111');
+            grad.addColorStop(1, '#8a0a0a');
+            ctx.fillStyle = grad;
+            
+            const px = x - half;
+            const py = y - half;
+            const s = size;
+            
+            ctx.fillRect(px, py, s, s);
+            
+            ctx.fillStyle = '#ff2222';
+            ctx.fillRect(px + s*0.15, py + s*0.1, s*0.3, s*0.25);
+            ctx.fillRect(px + s*0.55, py + s*0.15, s*0.25, s*0.3);
+            ctx.fillRect(px + s*0.25, py + s*0.55, s*0.35, s*0.25);
+            
+            ctx.fillStyle = '#aa0a0a';
+            ctx.fillRect(px + s*0.05, py + s*0.35, s*0.15, s*0.35);
+            ctx.fillRect(px + s*0.75, py + s*0.35, s*0.15, s*0.3);
+            
+            ctx.shadowBlur = 4;
+            ctx.fillStyle = '#2a7a2a';
+            ctx.fillRect(x - s*0.08, y - s*0.7, s*0.16, s*0.12);
+            ctx.fillRect(x - s*0.15, y - s*0.65, s*0.08, s*0.06);
+            ctx.fillRect(x + s*0.07, y - s*0.65, s*0.08, s*0.06);
+            
+            ctx.shadowBlur = 0;
+            
+            const eyeSize = s * 0.22;
+            const eyeOffset = s * 0.25;
+            const lookX = Math.cos(eyeAngle) * 4;
+            const lookY = Math.sin(eyeAngle) * 4;
+            
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(x - eyeOffset - eyeSize/2 + lookX, y - eyeSize/2 + lookY, eyeSize, eyeSize);
+            ctx.fillRect(x + eyeOffset - eyeSize/2 + lookX, y - eyeSize/2 + lookY, eyeSize, eyeSize);
+            
+            ctx.fillStyle = '#1a0a0a';
+            const pupilSize = eyeSize * 0.5;
+            ctx.fillRect(x - eyeOffset - pupilSize/2 + lookX*1.8 + 2, 
+                        y - pupilSize/2 + lookY*1.8 + 2, 
+                        pupilSize, pupilSize);
+            ctx.fillRect(x + eyeOffset - pupilSize/2 + lookX*1.8 + 2, 
+                        y - pupilSize/2 + lookY*1.8 + 2, 
+                        pupilSize, pupilSize);
+            
+            ctx.fillStyle = '#3a0a0a';
+            ctx.fillRect(x - eyeOffset - eyeSize*0.4 + lookX, y - eyeSize*0.4 + lookY, eyeSize*0.8, 3);
+            ctx.fillRect(x + eyeOffset - eyeSize*0.4 + lookX, y - eyeSize*0.4 + lookY, eyeSize*0.8, 3);
+            
+            ctx.fillStyle = '#3a0a0a';
+            ctx.fillRect(x - s*0.12, y + s*0.22, s*0.24, s*0.05);
+            ctx.fillRect(x - s*0.08, y + s*0.28, s*0.16, s*0.04);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - s*0.08, y + s*0.22, 3, 4);
+            ctx.fillRect(x + s*0.02, y + s*0.22, 3, 4);
+            ctx.fillRect(x + s*0.08, y + s*0.22, 3, 4);
+            
+            ctx.restore();
+        }
+
+        function drawShaurmaCat(x, y, size, eyeAngle, bounce, direction) {
+            const half = size * 0.5;
+            const bobY = Math.sin(bounce) * 4;
+            y += bobY;
+            
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(0,0,0,0.2)';
+            
+            const px = x - half;
+            const py = y - half;
+            const s = size;
+            
+            ctx.fillStyle = '#e8d5b0';
+            ctx.fillRect(px + s*0.05, py + s*0.15, s*0.9, s*0.7);
+            
+            ctx.fillStyle = '#8B5A3A';
+            ctx.fillRect(px + s*0.15, py + s*0.25, s*0.7, s*0.08);
+            ctx.fillRect(px + s*0.15, py + s*0.38, s*0.7, s*0.08);
+            ctx.fillRect(px + s*0.15, py + s*0.51, s*0.7, s*0.08);
+            
+            ctx.fillStyle = '#f5e6d0';
+            ctx.fillRect(px + s*0.2, py + s*0.3, s*0.25, s*0.04);
+            ctx.fillRect(px + s*0.5, py + s*0.42, s*0.25, s*0.04);
+            ctx.fillStyle = '#e04040';
+            ctx.fillRect(px + s*0.35, py + s*0.36, s*0.15, s*0.04);
+            ctx.fillRect(px + s*0.2, py + s*0.54, s*0.2, s*0.04);
+            
+            ctx.fillStyle = '#3a8a2a';
+            ctx.fillRect(px + s*0.3, py + s*0.45, s*0.1, s*0.05);
+            ctx.fillRect(px + s*0.55, py + s*0.3, s*0.08, s*0.05);
+            ctx.fillStyle = '#e8a030';
+            ctx.fillRect(px + s*0.45, py + s*0.5, s*0.08, s*0.04);
+            
+            ctx.fillStyle = '#f0d8b0';
+            ctx.fillRect(x - s*0.2, y - s*0.5, s*0.4, s*0.35);
+            
+            ctx.fillStyle = '#e8c8a0';
+            ctx.fillRect(x - s*0.22, y - s*0.55, s*0.12, s*0.15);
+            ctx.fillRect(x + s*0.1, y - s*0.55, s*0.12, s*0.15);
+            ctx.fillStyle = '#f5d8b8';
+            ctx.fillRect(x - s*0.18, y - s*0.5, s*0.06, s*0.08);
+            ctx.fillRect(x + s*0.12, y - s*0.5, s*0.06, s*0.08);
+            
+            ctx.fillStyle = '#f5e0c8';
+            ctx.fillRect(x - s*0.12, y - s*0.35, s*0.24, s*0.12);
+            
+            ctx.fillStyle = '#ff8a8a';
+            ctx.fillRect(x - s*0.04, y - s*0.3, s*0.08, s*0.05);
+            
+            const eyeSize = s * 0.12;
+            const lookX = Math.cos(eyeAngle) * 2;
+            const lookY = Math.sin(eyeAngle) * 2;
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - s*0.12 + lookX, y - s*0.42 + lookY, eyeSize, eyeSize);
+            ctx.fillRect(x + s*0.04 + lookX, y - s*0.42 + lookY, eyeSize, eyeSize);
+            
+            ctx.fillStyle = '#1a2a3a';
+            const pupilSize = eyeSize * 0.7;
+            ctx.fillRect(x - s*0.1 + lookX*1.3, y - s*0.4 + lookY*1.3, pupilSize, pupilSize);
+            ctx.fillRect(x + s*0.06 + lookX*1.3, y - s*0.4 + lookY*1.3, pupilSize, pupilSize);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.fillRect(x - s*0.14 + lookX, y - s*0.44 + lookY, 2, 2);
+            ctx.fillRect(x + s*0.02 + lookX, y - s*0.44 + lookY, 2, 2);
+            
+            ctx.strokeStyle = '#8a7a6a';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 3; i++) {
+                const ox = -s*0.15;
+                const oy = -s*0.32 + i * s*0.04;
+                ctx.beginPath();
+                ctx.moveTo(x + ox, y + oy);
+                ctx.lineTo(x + ox - s*0.2, y + oy + (i-1)*s*0.03);
+                ctx.stroke();
+            }
+            for (let i = 0; i < 3; i++) {
+                const ox = s*0.15;
+                const oy = -s*0.32 + i * s*0.04;
+                ctx.beginPath();
+                ctx.moveTo(x + ox, y + oy);
+                ctx.lineTo(x + ox + s*0.2, y + oy + (i-1)*s*0.03);
+                ctx.stroke();
+            }
+            
+            ctx.fillStyle = '#6a4a3a';
+            ctx.fillRect(x - s*0.06, y - s*0.26, s*0.12, s*0.03);
+            
+            ctx.fillStyle = '#e8d0b0';
+            ctx.fillRect(x - s*0.15, y + s*0.7, s*0.08, s*0.12);
+            ctx.fillRect(x + s*0.07, y + s*0.7, s*0.08, s*0.12);
+            
+            ctx.fillStyle = '#f0d8b8';
+            ctx.fillRect(x - s*0.17, y + s*0.8, s*0.12, s*0.05);
+            ctx.fillRect(x + s*0.05, y + s*0.8, s*0.12, s*0.05);
+            
+            ctx.fillStyle = '#e8d0b0';
+            ctx.fillRect(x + s*0.45, y + s*0.1, s*0.04, s*0.25);
+            ctx.fillRect(x + s*0.48, y + s*0.05, s*0.08, s*0.06);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.8)';
+            ctx.font = `${8 * SCALE}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('🌯 Кот-шаурма', x, y - s*0.6);
+            
+            ctx.restore();
+        }
+
+        function drawLlamaHorse(x, y, w, h, dir, state) {
+            ctx.save();
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = 'rgba(0,0,0,0.2)';
+            
+            const hw = w * 0.5;
+            const hh = h * 0.5;
+            const isDancing = state === 'dance';
+            const isEating = state === 'eat';
+            
+            ctx.fillStyle = '#8B6B4A';
+            ctx.fillRect(x - hw, y - hh*0.3, w*0.9, h*0.5);
+            ctx.fillRect(x + hw*0.3, y - hh*0.5, w*0.2, h*0.3);
+            
+            ctx.fillStyle = '#A0805A';
+            ctx.fillRect(x + hw*0.4, y - hh*0.7, w*0.25, h*0.25);
+            ctx.fillStyle = '#C0A080';
+            ctx.fillRect(x + hw*0.55, y - hh*0.6, w*0.2, h*0.15);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + hw*0.45, y - hh*0.6, w*0.06, h*0.08);
+            ctx.fillRect(x + hw*0.55, y - hh*0.6, w*0.06, h*0.08);
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(x + hw*0.47, y - hh*0.58, w*0.04, h*0.05);
+            ctx.fillRect(x + hw*0.57, y - hh*0.58, w*0.04, h*0.05);
+            
+            ctx.fillStyle = '#8B6B4A';
+            ctx.fillRect(x + hw*0.4, y - hh*0.85, w*0.06, h*0.15);
+            ctx.fillRect(x + hw*0.55, y - hh*0.85, w*0.06, h*0.15);
+            
+            ctx.fillStyle = '#4A3520';
+            for (let i = 0; i < 5; i++) {
+                ctx.fillRect(x + hw*0.3 + i*0.04*w, y - hh*0.6 - i*0.03*h, w*0.04, h*0.08);
+            }
+            
+            ctx.fillStyle = '#6B4B3A';
+            ctx.fillRect(x - hw*0.3, y + hh*0.15, w*0.08, h*0.35);
+            ctx.fillRect(x - hw*0.1, y + hh*0.15, w*0.08, h*0.35);
+            ctx.fillRect(x + hw*0.2, y + hh*0.15, w*0.08, h*0.35);
+            ctx.fillRect(x + hw*0.4, y + hh*0.15, w*0.08, h*0.35);
+            
+            ctx.fillStyle = '#3A2A1A';
+            ctx.fillRect(x - hw*0.32, y + hh*0.45, w*0.12, h*0.06);
+            ctx.fillRect(x - hw*0.12, y + hh*0.45, w*0.12, h*0.06);
+            ctx.fillRect(x + hw*0.18, y + hh*0.45, w*0.12, h*0.06);
+            ctx.fillRect(x + hw*0.38, y + hh*0.45, w*0.12, h*0.06);
+            
+            ctx.shadowBlur = 8;
+            
+            if (isDancing) {
+                ctx.shadowColor = 'rgba(255, 200, 100, 0.3)';
+                ctx.shadowBlur = 20;
+                ctx.fillStyle = 'rgba(255, 200, 100, 0.2)';
+                for (let i = 0; i < 4; i++) {
+                    const px = x + Math.sin(time * 0.1 + i * 1.5) * w * 0.6;
+                    const py = y - hh*0.5 + Math.cos(time * 0.1 + i * 1.5) * h * 0.4;
+                    ctx.fillRect(px, py, 6, 6);
+                    ctx.fillRect(px + 4, py - 3, 6, 6);
+                }
+            }
+            
+            ctx.fillStyle = '#F5F0E0';
+            ctx.fillRect(x - hw*0.2, y - hh*0.6, w*0.4, h*0.35);
+            ctx.fillRect(x + hw*0.05, y - hh*1.0, w*0.1, h*0.4);
+            
+            ctx.fillStyle = '#EDE8D8';
+            ctx.fillRect(x + hw*0.02, y - hh*1.2, w*0.18, h*0.2);
+            ctx.fillStyle = '#DDD8C8';
+            ctx.fillRect(x + hw*0.08, y - hh*1.15, w*0.12, h*0.12);
+            
+            if (isEating) {
+                ctx.fillStyle = '#4A3A2A';
+                ctx.fillRect(x + hw*0.1, y - hh*1.05, w*0.08, h*0.05);
+            }
+            if (isDancing) {
+                ctx.fillStyle = '#4A3A2A';
+                ctx.fillRect(x + hw*0.1, y - hh*1.05, w*0.08, h*0.04);
+                ctx.fillRect(x + hw*0.12, y - hh*1.0, w*0.04, h*0.03);
+            }
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + hw*0.05, y - hh*1.13, w*0.04, h*0.05);
+            ctx.fillRect(x + hw*0.14, y - hh*1.13, w*0.04, h*0.05);
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(x + hw*0.06, y - hh*1.12, w*0.025, h*0.03);
+            ctx.fillRect(x + hw*0.15, y - hh*1.12, w*0.025, h*0.03);
+            
+            ctx.fillStyle = '#EDE8D8';
+            ctx.fillRect(x + hw*0.0, y - hh*1.25, w*0.04, h*0.12);
+            ctx.fillRect(x + hw*0.18, y - hh*1.25, w*0.04, h*0.12);
+            
+            ctx.fillStyle = 'rgba(200, 180, 160, 0.3)';
+            ctx.fillRect(x - hw*0.1, y - hh*0.5, w*0.08, h*0.08);
+            ctx.fillRect(x + hw*0.1, y - hh*0.45, w*0.06, h*0.06);
+            
+            if (isEating && Math.random() < 0.1) {
+                ctx.fillStyle = 'rgba(255, 200, 50, 0.6)';
+                const px = x + random(-0.5, 0.5) * w;
+                const py = y - hh*0.8 + random(-0.2, 0.2) * h;
+                ctx.fillRect(px, py, 4, 4);
+                ctx.fillRect(px + 6, py - 4, 4, 4);
+            }
+            
+            ctx.restore();
+        }
+
+        function drawDogLamp(x, y, w, h, glow, state) {
+            ctx.save();
+            
+            const grad = ctx.createRadialGradient(x, y - h*0.2, 0, x, y - h*0.2, w * 2);
+            grad.addColorStop(0, `rgba(255, 220, 100, ${0.2 * glow})`);
+            grad.addColorStop(0.5, `rgba(255, 200, 80, ${0.1 * glow})`);
+            grad.addColorStop(1, 'rgba(255, 220, 100, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(x - w*2, y - h*2, w*4, h*4);
+            
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = `rgba(255, 200, 80, ${0.4 * glow})`;
+            
+            const hw = w * 0.5;
+            const hh = h * 0.5;
+            
+            ctx.fillStyle = '#F5D060';
+            ctx.fillRect(x - hw*0.6, y - hh*0.2, w*0.7, h*0.5);
+            ctx.fillRect(x - hw*0.4, y - hh*0.5, w*0.35, h*0.3);
+            
+            ctx.fillStyle = '#E8C050';
+            ctx.fillRect(x - hw*0.3, y - hh*0.35, w*0.25, h*0.2);
+            
+            ctx.fillStyle = '#3A2A1A';
+            ctx.fillRect(x - hw*0.2, y - hh*0.3, w*0.06, h*0.05);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - hw*0.3, y - hh*0.4, w*0.06, h*0.07);
+            ctx.fillRect(x - hw*0.15, y - hh*0.4, w*0.06, h*0.07);
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(x - hw*0.29, y - hh*0.39, w*0.04, h*0.05);
+            ctx.fillRect(x - hw*0.14, y - hh*0.39, w*0.04, h*0.05);
+            
+            if (state === 'bark') {
+                ctx.fillStyle = '#3A2A1A';
+                ctx.fillRect(x - hw*0.15, y - hh*0.25, w*0.1, h*0.05);
+                ctx.strokeStyle = `rgba(255, 200, 50, ${0.5 * glow})`;
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 3; i++) {
+                    const r = w * (0.3 + i * 0.15);
+                    ctx.beginPath();
+                    ctx.arc(x + hw*0.2, y - hh*0.25, r, -0.5, 0.5);
+                    ctx.stroke();
+                }
+            }
+            
+            ctx.fillStyle = '#D4A840';
+            ctx.fillRect(x - hw*0.5, y - hh*0.45, w*0.1, h*0.15);
+            ctx.fillRect(x - hw*0.1, y - hh*0.45, w*0.1, h*0.15);
+            
+            ctx.fillStyle = '#E8C050';
+            ctx.fillRect(x - hw*0.5, y + hh*0.25, w*0.1, h*0.2);
+            ctx.fillRect(x - hw*0.2, y + hh*0.25, w*0.1, h*0.2);
+            ctx.fillRect(x + hw*0.0, y + hh*0.25, w*0.1, h*0.2);
+            ctx.fillRect(x + hw*0.3, y + hh*0.25, w*0.1, h*0.2);
+            
+            ctx.shadowBlur = 35;
+            ctx.shadowColor = `rgba(255, 220, 100, ${0.6 * glow})`;
+            ctx.fillStyle = '#F5E060';
+            ctx.fillRect(x - hw*0.2, y - hh*0.65, w*0.18, h*0.15);
+            ctx.fillStyle = '#E8D050';
+            ctx.fillRect(x - hw*0.25, y - hh*0.7, w*0.28, h*0.06);
+            
+            const glowGrad = ctx.createRadialGradient(x, y - hh*0.6, 0, x, y - hh*0.6, w*0.8);
+            glowGrad.addColorStop(0, `rgba(255, 240, 180, ${0.7 * glow})`);
+            glowGrad.addColorStop(1, 'rgba(255, 240, 180, 0)');
+            ctx.fillStyle = glowGrad;
+            ctx.fillRect(x - w*0.8, y - h*1.0, w*1.6, h*0.8);
+            
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#8B4A2A';
+            ctx.fillRect(x - hw*0.5, y - hh*0.15, w*0.45, h*0.05);
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x - hw*0.4, y - hh*0.12, w*0.06, h*0.06);
+            
+            ctx.fillStyle = '#E8C050';
+            ctx.fillRect(x + hw*0.1, y - hh*0.1, w*0.06, h*0.2);
+            ctx.fillRect(x + hw*0.1, y - hh*0.15, w*0.15, h*0.06);
+            
+            ctx.restore();
+        }
+
+        function drawGiantCow(x, y, w, h) {
+            ctx.save();
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = 'rgba(0,0,0,0.15)';
+            
+            const hw = w * 0.5;
+            const hh = h * 0.5;
+            
+            ctx.fillStyle = '#F0EDE5';
+            ctx.fillRect(x - hw*0.8, y - hh*0.4, w*1.1, h*0.8);
+            
+            ctx.fillStyle = '#4A3A3A';
+            ctx.fillRect(x - hw*0.5, y - hh*0.2, w*0.2, h*0.2);
+            ctx.fillRect(x + hw*0.2, y - hh*0.1, w*0.15, h*0.15);
+            ctx.fillRect(x - hw*0.3, y + hh*0.15, w*0.15, h*0.15);
+            ctx.fillRect(x + hw*0.0, y - hh*0.35, w*0.12, h*0.12);
+            
+            ctx.fillStyle = '#F0EDE5';
+            ctx.fillRect(x + hw*0.4, y - hh*0.7, w*0.35, h*0.35);
+            
+            ctx.fillStyle = '#EDE8E0';
+            ctx.fillRect(x + hw*0.55, y - hh*0.55, w*0.25, h*0.18);
+            
+            ctx.fillStyle = '#3A2A2A';
+            ctx.fillRect(x + hw*0.6, y - hh*0.48, w*0.05, h*0.05);
+            ctx.fillRect(x + hw*0.75, y - hh*0.48, w*0.05, h*0.05);
+            
+            ctx.fillStyle = '#3A2A2A';
+            ctx.fillRect(x + hw*0.6, y - hh*0.38, w*0.15, h*0.04);
+            
+            ctx.fillStyle = '#ffffff';
+            const eyeSize = w * 0.08;
+            ctx.fillRect(x + hw*0.45, y - hh*0.6, eyeSize, eyeSize);
+            ctx.fillRect(x + hw*0.65, y - hh*0.6, eyeSize, eyeSize);
+            
+            ctx.fillStyle = '#1a1a2e';
+            const pupilSize = eyeSize * 0.6;
+            const lookX = Math.sin(time * 0.02) * 3;
+            const lookY = Math.cos(time * 0.02) * 3;
+            ctx.fillRect(x + hw*0.45 + pupilSize*0.3 + lookX, y - hh*0.6 + pupilSize*0.3 + lookY, pupilSize, pupilSize);
+            ctx.fillRect(x + hw*0.65 + pupilSize*0.3 + lookX, y - hh*0.6 + pupilSize*0.3 + lookY, pupilSize, pupilSize);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.fillRect(x + hw*0.43 + lookX, y - hh*0.62 + lookY, eyeSize*0.25, eyeSize*0.25);
+            ctx.fillRect(x + hw*0.63 + lookX, y - hh*0.62 + lookY, eyeSize*0.25, eyeSize*0.25);
+            
+            ctx.fillStyle = '#C0B0A0';
+            ctx.fillRect(x + hw*0.35, y - hh*0.9, w*0.06, h*0.15);
+            ctx.fillRect(x + hw*0.7, y - hh*0.9, w*0.06, h*0.15);
+            ctx.fillRect(x + hw*0.32, y - hh*0.95, w*0.12, h*0.06);
+            ctx.fillRect(x + hw*0.67, y - hh*0.95, w*0.12, h*0.06);
+            
+            ctx.fillStyle = '#F0EBE3';
+            ctx.fillRect(x + hw*0.35, y - hh*0.7, w*0.06, h*0.1);
+            ctx.fillRect(x + hw*0.7, y - hh*0.7, w*0.06, h*0.1);
+            
+            ctx.fillStyle = '#EDE8E0';
+            ctx.fillRect(x - hw*0.6, y + hh*0.2, w*0.12, h*0.3);
+            ctx.fillRect(x - hw*0.3, y + hh*0.2, w*0.12, h*0.3);
+            ctx.fillRect(x + hw*0.15, y + hh*0.2, w*0.12, h*0.3);
+            ctx.fillRect(x + hw*0.5, y + hh*0.2, w*0.12, h*0.3);
+            
+            ctx.fillStyle = '#3A2A2A';
+            ctx.fillRect(x - hw*0.6, y + hh*0.45, w*0.12, h*0.06);
+            ctx.fillRect(x - hw*0.3, y + hh*0.45, w*0.12, h*0.06);
+            ctx.fillRect(x + hw*0.15, y + hh*0.45, w*0.12, h*0.06);
+            ctx.fillRect(x + hw*0.5, y + hh*0.45, w*0.12, h*0.06);
+            
+            ctx.fillStyle = '#F0EBE3';
+            ctx.fillRect(x - hw*0.9, y - hh*0.1, w*0.05, h*0.25);
+            ctx.fillRect(x - hw*0.95, y - hh*0.15, w*0.12, h*0.06);
+            
+            ctx.fillStyle = '#E8D8D0';
+            ctx.fillRect(x - hw*0.25, y + hh*0.1, w*0.15, h*0.1);
+            ctx.fillRect(x + hw*0.0, y + hh*0.1, w*0.15, h*0.1);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.font = `bold ${18 * SCALE}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('🐄 ГИГАНТСКАЯ КОРОВА', x, y - hh*1.1);
+            
+            ctx.restore();
+        }
+
+        function drawSkyCow(x, y, w, h, dir, state, eyeBlink, size) {
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(255,255,255,0.2)';
+            
+            const hw = w * 0.5 * size;
+            const hh = h * 0.5 * size;
+            const isEating = state === 'eat';
+            const isMooing = state === 'moo';
+            const isFlying = state === 'fly';
+            
+            if (isFlying) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                const wingFlap = Math.sin(eyeBlink * 3) * 5;
+                ctx.fillRect(x - hw*1.2, y + wingFlap - hh*0.2, hw*0.5, hh*0.3);
+                ctx.fillRect(x + hw*0.8, y - wingFlap - hh*0.2, hw*0.5, hh*0.3);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+                for (let i = 0; i < 4; i++) {
+                    ctx.fillRect(x - hw*1.2 + i*6, y + wingFlap - hh*0.1 + i*3, 4, 6);
+                    ctx.fillRect(x + hw*0.8 + i*6, y - wingFlap - hh*0.1 + i*3, 4, 6);
+                }
+            }
+            
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = 'rgba(0,0,0,0.1)';
+            ctx.fillStyle = '#F5F0E8';
+            ctx.fillRect(x - hw*0.7, y - hh*0.3, w*0.9 * size, h*0.6 * size);
+            
+            ctx.fillStyle = '#4A3A3A';
+            ctx.fillRect(x - hw*0.5, y - hh*0.2, w*0.15 * size, h*0.15 * size);
+            ctx.fillRect(x + hw*0.2, y - hh*0.1, w*0.12 * size, h*0.12 * size);
+            ctx.fillRect(x - hw*0.3, y + hh*0.1, w*0.1 * size, h*0.1 * size);
+            ctx.fillRect(x + hw*0.0, y - hh*0.3, w*0.08 * size, h*0.08 * size);
+            
+            ctx.fillStyle = '#F5F0E8';
+            ctx.fillRect(x + hw*0.3, y - hh*0.6, w*0.3 * size, h*0.3 * size);
+            
+            ctx.fillStyle = '#EDE8E0';
+            ctx.fillRect(x + hw*0.45, y - hh*0.5, w*0.2 * size, h*0.15 * size);
+            
+            ctx.fillStyle = '#3A2A2A';
+            ctx.fillRect(x + hw*0.5, y - hh*0.45, w*0.04 * size, h*0.04 * size);
+            ctx.fillRect(x + hw*0.6, y - hh*0.45, w*0.04 * size, h*0.04 * size);
+            
+            if (isEating) {
+                ctx.fillStyle = '#4A3A3A';
+                ctx.fillRect(x + hw*0.5, y - hh*0.38, w*0.12 * size, h*0.05 * size);
+                ctx.fillStyle = '#3A8A2A';
+                ctx.fillRect(x + hw*0.55, y - hh*0.4, w*0.04 * size, h*0.08 * size);
+                ctx.fillRect(x + hw*0.6, y - hh*0.42, w*0.04 * size, h*0.06 * size);
+            } else if (isMooing) {
+                ctx.fillStyle = '#4A3A3A';
+                ctx.beginPath();
+                ctx.ellipse(x + hw*0.56, y - hh*0.38, w*0.08 * size, h*0.05 * size, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                const tx = x + hw*0.7, ty = y - hh*0.8;
+                ctx.beginPath();
+                ctx.arc(tx, ty, 30 * SCALE * size, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#1a1a2e';
+                ctx.font = `bold ${16 * SCALE * size}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🐮 МУУ!', tx, ty);
+            }
+            
+            const blink = Math.sin(eyeBlink * 2) > 0.95 ? 0 : 1;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + hw*0.35, y - hh*0.5, w*0.08 * size, blink * h*0.08 * size);
+            ctx.fillRect(x + hw*0.5, y - hh*0.5, w*0.08 * size, blink * h*0.08 * size);
+            
+            if (blink > 0) {
+                ctx.fillStyle = '#1a1a2e';
+                ctx.fillRect(x + hw*0.37, y - hh*0.48, w*0.04 * size, h*0.05 * size);
+                ctx.fillRect(x + hw*0.52, y - hh*0.48, w*0.04 * size, h*0.05 * size);
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.fillRect(x + hw*0.36, y - hh*0.52, w*0.02 * size, h*0.02 * size);
+                ctx.fillRect(x + hw*0.51, y - hh*0.52, w*0.02 * size, h*0.02 * size);
+            }
+            
+            ctx.fillStyle = '#C0B0A0';
+            ctx.fillRect(x + hw*0.3, y - hh*0.7, w*0.04 * size, h*0.12 * size);
+            ctx.fillRect(x + hw*0.55, y - hh*0.7, w*0.04 * size, h*0.12 * size);
+            ctx.fillRect(x + hw*0.28, y - hh*0.75, w*0.08 * size, h*0.05 * size);
+            ctx.fillRect(x + hw*0.53, y - hh*0.75, w*0.08 * size, h*0.05 * size);
+            
+            ctx.fillStyle = '#F0EBE3';
+            ctx.fillRect(x + hw*0.3, y - hh*0.55, w*0.05 * size, h*0.08 * size);
+            ctx.fillRect(x + hw*0.55, y - hh*0.55, w*0.05 * size, h*0.08 * size);
+            
+            ctx.fillStyle = '#EDE8E0';
+            const legSwing = isFlying ? Math.sin(eyeBlink * 2) * 5 : 0;
+            ctx.fillRect(x - hw*0.5, y + hh*0.2 + legSwing, w*0.1 * size, h*0.25 * size);
+            ctx.fillRect(x - hw*0.2, y + hh*0.2 - legSwing, w*0.1 * size, h*0.25 * size);
+            ctx.fillRect(x + hw*0.1, y + hh*0.2 + legSwing, w*0.1 * size, h*0.25 * size);
+            ctx.fillRect(x + hw*0.4, y + hh*0.2 - legSwing, w*0.1 * size, h*0.25 * size);
+            
+            ctx.fillStyle = '#3A2A2A';
+            ctx.fillRect(x - hw*0.5, y + hh*0.4 + legSwing, w*0.1 * size, h*0.06 * size);
+            ctx.fillRect(x - hw*0.2, y + hh*0.4 - legSwing, w*0.1 * size, h*0.06 * size);
+            ctx.fillRect(x + hw*0.1, y + hh*0.4 + legSwing, w*0.1 * size, h*0.06 * size);
+            ctx.fillRect(x + hw*0.4, y + hh*0.4 - legSwing, w*0.1 * size, h*0.06 * size);
+            
+            ctx.fillStyle = '#F0EBE3';
+            const tailWag = isFlying ? Math.sin(eyeBlink * 2) * 10 : 0;
+            ctx.fillRect(x - hw*0.8, y - hh*0.2 + tailWag, w*0.04 * size, h*0.2 * size);
+            ctx.fillRect(x - hw*0.85, y - hh*0.25 + tailWag, w*0.1 * size, h*0.06 * size);
+            
+            ctx.strokeStyle = 'rgba(255, 215, 0, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, y - hh*0.8, hw*0.5, 0, Math.PI*2);
+            ctx.stroke();
+            
+            if (isFlying) {
+                ctx.fillStyle = 'rgba(255, 215, 0, 0.2)';
+                for (let i = 0; i < 3; i++) {
+                    const sx = x + Math.sin(eyeBlink + i * 2) * hw * 1.2;
+                    const sy = y + Math.cos(eyeBlink * 0.7 + i * 2) * hh * 1.2;
+                    ctx.fillRect(sx, sy, 4, 4);
+                    ctx.fillRect(sx + 4, sy - 3, 4, 4);
+                }
+            }
+            
+            ctx.restore();
+        }
+
+        function drawPlayer(x, y, size) {
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(0,0,0,0.2)';
+            
+            const s = size;
+            
+            ctx.fillStyle = '#4A90D9';
+            ctx.fillRect(x - s*0.45, y - s*0.7, s*0.9, s*0.65);
+            
+            ctx.fillStyle = '#2A5F7A';
+            ctx.fillRect(x - s*0.35, y - s*0.05, s*0.3, s*0.3);
+            ctx.fillRect(x + s*0.05, y - s*0.05, s*0.3, s*0.3);
+            
+            ctx.fillStyle = '#5A5A5A';
+            ctx.fillRect(x - s*0.38, y + s*0.2, s*0.35, s*0.08);
+            ctx.fillRect(x + s*0.03, y + s*0.2, s*0.35, s*0.08);
+            
+            ctx.fillStyle = '#F5D0A0';
+            ctx.fillRect(x - s*0.4, y - s*1.2, s*0.8, s*0.5);
+            
+            ctx.fillStyle = '#3A2A1A';
+            ctx.fillRect(x - s*0.4, y - s*1.2, s*0.8, s*0.08);
+            ctx.fillRect(x - s*0.4, y - s*1.15, s*0.05, s*0.15);
+            ctx.fillRect(x + s*0.35, y - s*1.15, s*0.05, s*0.15);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - s*0.25, y - s*1.0, s*0.15, s*0.12);
+            ctx.fillRect(x + s*0.1, y - s*1.0, s*0.15, s*0.12);
+            
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(x - s*0.2, y - s*0.98, s*0.08, s*0.08);
+            ctx.fillRect(x + s*0.15, y - s*0.98, s*0.08, s*0.08);
+            
+            ctx.fillStyle = '#8B4A3A';
+            ctx.fillRect(x - s*0.12, y - s*0.78, s*0.24, s*0.04);
+            
+            ctx.fillStyle = '#F5D0A0';
+            ctx.fillRect(x - s*0.55, y - s*0.6, s*0.1, s*0.35);
+            ctx.fillRect(x + s*0.45, y - s*0.6, s*0.1, s*0.35);
+            
+            ctx.fillStyle = '#4A90D9';
+            ctx.fillRect(x - s*0.55, y - s*0.6, s*0.1, s*0.12);
+            ctx.fillRect(x + s*0.45, y - s*0.6, s*0.1, s*0.12);
+            
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, '#7EC8E3');
+            grad.addColorStop(0.4, '#87CEEB');
+            grad.addColorStop(0.7, '#b5dffa');
+            grad.addColorStop(1, '#d4ecf7');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            for (let cow of skyCows) {
+                drawSkyCow(cow.x, cow.y, cow.w, cow.h, cow.direction, cow.state, cow.eyeBlink, cow.size);
+            }
+
+            const sunX = W * 0.88, sunY = H * 0.10;
+            const sunR = Math.min(W, H) * 0.045;
+            ctx.shadowColor = '#f0c050';
+            ctx.shadowBlur = 60;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFD966';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = 'rgba(255, 215, 80, 0.3)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 8; i++) {
+                const angle = i * Math.PI / 4 + Date.now() / 3000;
+                ctx.beginPath();
+                ctx.moveTo(sunX + Math.cos(angle) * sunR * 1.1, sunY + Math.sin(angle) * sunR * 1.1);
+                ctx.lineTo(sunX + Math.cos(angle) * sunR * 1.5, sunY + Math.sin(angle) * sunR * 1.5);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = 'rgba(255,255,255,0.4)';
+            for (let i = 0; i < 4; i++) {
+                const cx = (i * 200 + 50 + Math.sin(time * 0.001 + i * 1.5) * 40) % W;
+                const cy = 50 * SCALE + i * 25 * SCALE;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 35 * SCALE, 0, Math.PI*2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(cx + 30 * SCALE, cy - 12 * SCALE, 28 * SCALE, 0, Math.PI*2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(cx + 55 * SCALE, cy, 22 * SCALE, 0, Math.PI*2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = '#5d8a3c';
+            ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y + 10);
+            ctx.fillStyle = '#6a9e45';
+            ctx.fillRect(0, GROUND_Y - 4, W, 10);
+
+            ctx.strokeStyle = '#4a7a2e';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 20; i++) {
+                let x = (i * 60 + 13) % W;
+                ctx.beginPath();
+                ctx.moveTo(x, GROUND_Y - 2);
+                ctx.lineTo(x - 5, GROUND_Y - 22 * SCALE);
+                ctx.stroke();
+            }
+
+            const colors = ['#FF6B6B', '#FFD93D', '#6BCB77', '#4D96FF', '#FF8A5C', '#A29BFE'];
+            for (let i = 0; i < 15; i++) {
+                const fx = (i * 55 + 20) % W;
+                const fy = GROUND_Y + 10 + Math.sin(i * 2.5) * 10;
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fillRect(fx, fy, 4, 4);
+                ctx.fillRect(fx + 6, fy - 2, 4, 4);
+                ctx.fillRect(fx + 3, fy - 6, 4, 4);
+                ctx.fillStyle = '#3A8A2A';
+                ctx.fillRect(fx + 3, fy + 4, 2, 8);
+            }
+
+            if (giantCow.active) {
+                drawGiantCow(giantCow.x, giantCow.y, giantCow.w, giantCow.h);
+            }
+
+            if (llamaHorse.active) {
+                drawLlamaHorse(llamaHorse.x, llamaHorse.y, llamaHorse.w, llamaHorse.h, llamaHorse.direction, llamaHorse.state);
+            }
+            
+            if (dogLamp.active) {
+                drawDogLamp(dogLamp.x, dogLamp.y, dogLamp.w, dogLamp.h, dogLamp.glow, dogLamp.state);
+            }
+
+            for (let ap of apples) {
+                if (!ap.active) continue;
+                drawMinecraftApple(ap.x, ap.y, ap.size, ap.eyeAngle, ap.bounce);
+            }
+
+            for (let tm of tomatoes) {
+                if (!tm.active) continue;
+                drawMinecraftTomato(tm.x, tm.y, tm.size, tm.eyeAngle, tm.bounce);
+            }
+
+            for (let sc of shaurmaCats) {
+                if (!sc.active) continue;
+                drawShaurmaCat(sc.x, sc.y, sc.size, sc.eyeAngle, sc.bounce, sc.direction);
+            }
+
+            drawPlayer(player.x, player.y, getSizes().playerSize);
+
+            ctx.font = `${12 * SCALE}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            
+            if (llamaHorse.active) {
+                const stateText = llamaHorse.state === 'dance' ? '💃 Танцует!' : 
+                                 llamaHorse.state === 'eat' ? '🍃 Ест!' : '🦙 Тень!';
+                ctx.fillStyle = llamaHorse.state === 'dance' ? 'rgba(255, 200, 100, 0.8)' : 'rgba(255,255,255,0.5)';
+                ctx.fillText(stateText, llamaHorse.x, llamaHorse.y - llamaHorse.h/2 - 10);
+            }
+            if (dogLamp.active) {
+                ctx.fillStyle = `rgba(255, 220, 100, ${0.5 + dogLamp.glow * 0.3})`;
+                ctx.fillText('🐕 Свет!', dogLamp.x, dogLamp.y - dogLamp.h/2 - 10);
+            }
+
+            if (levelComplete) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.fillRect(0, 0, W, H);
+                
+                ctx.fillStyle = '#FFD700';
+                ctx.shadowColor = '#FFD700';
+                ctx.shadowBlur = 30;
+                ctx.font = `bold ${Math.min(W, H) * 0.07}px "Segoe UI", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🎉 УРОВЕНЬ ПРОЙДЕН! 🎉', W/2, H/2 - 40);
+                
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#fff9e6';
+                ctx.font = `${Math.min(W, H) * 0.035}px "Segoe UI", sans-serif`;
+                ctx.fillText(`Собрано ${appleCount} / ${applesNeeded} яблок!`, W/2, H/2 + 30);
+                ctx.fillStyle = 'rgba(255,255,255,0.6)';
+                ctx.font = `${Math.min(W, H) * 0.025}px "Segoe UI", sans-serif`;
+                ctx.fillText('⏳ Следующий уровень...', W/2, H/2 + 75);
+            }
+
+            if (!gameActive && !levelComplete && health <= 0) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                ctx.fillRect(0, 0, W, H);
+                
+                ctx.fillStyle = '#ff3333';
+                ctx.shadowColor = '#ff0000';
+                ctx.shadowBlur = 30;
+                ctx.font = `bold ${Math.min(W, H) * 0.07}px "Segoe UI", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('💀 ИГРА ОКОНЧЕНА!', W/2, H/2 - 40);
+                
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#fff9e6';
+                ctx.font = `${Math.min(W, H) * 0.035}px "Segoe UI", sans-serif`;
+                ctx.fillText(`Вы дошли до ${currentLevel} уровня, собрали ${appleCount} яблок`, W/2, H/2 + 30);
+                ctx.fillStyle = 'rgba(255,255,255,0.6)';
+                ctx.font = `${Math.min(W, H) * 0.025}px "Segoe UI", sans-serif`;
+                ctx.fillText('Нажмите "Заново" чтобы начать сначала', W/2, H/2 + 75);
+            }
+
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.fillRect(10, H - 50, 250, 30);
+            ctx.fillStyle = '#fff9e6';
+            ctx.font = `${12 * SCALE}px sans-serif`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🐄 ' + skyCows.length + ' 🌯 ' + shaurmaCount + ' 🍅 ' + tomatoCount, 20, H - 35);
+        }
+
+        function gameLoop() {
+            movePlayer();
+            update();
+            draw();
+            frameId = requestAnimationFrame(gameLoop);
+        }
+
+        function restart() {
+            resetGame();
+        }
+
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('keyup', handleKeyUp);
+        restartBtn.addEventListener('click', restart);
+
+        canvas.setAttribute('tabindex', '0');
+        canvas.focus();
+        canvas.addEventListener('click', () => canvas.focus());
+
+        // Предотвращаем прокрутку и зум на мобильных
+        document.addEventListener('touchmove', (e) => {
+            if (e.target.closest('#gameContainer')) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        resetGame();
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            updatePositions();
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (frameId) cancelAnimationFrame(frameId);
+        });
+
+    })();
+</script>
+</body>
+</html>
